@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthSetupProfileRouteImport } from './routes/auth_.setup-profile'
 import { Route as AuthChangePasswordRouteImport } from './routes/auth_.change-password'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -50,6 +51,11 @@ const AuthSetupProfileRoute = AuthSetupProfileRouteImport.update({
 const AuthChangePasswordRoute = AuthChangePasswordRouteImport.update({
   id: '/auth_/change-password',
   path: '/auth/change-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/auth/change-password': typeof AuthChangePasswordRoute
   '/auth/setup-profile': typeof AuthSetupProfileRoute
   '/events/$eventId': typeof AuthenticatedEventsEventIdRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/auth/change-password': typeof AuthChangePasswordRoute
   '/auth/setup-profile': typeof AuthSetupProfileRoute
   '/events/$eventId': typeof AuthenticatedEventsEventIdRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/auth_/change-password': typeof AuthChangePasswordRoute
   '/auth_/setup-profile': typeof AuthSetupProfileRoute
   '/_authenticated/events_/$eventId': typeof AuthenticatedEventsEventIdRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasks'
     | '/team'
+    | '/api/mcp'
     | '/auth/change-password'
     | '/auth/setup-profile'
     | '/events/$eventId'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasks'
     | '/team'
+    | '/api/mcp'
     | '/auth/change-password'
     | '/auth/setup-profile'
     | '/events/$eventId'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/tasks'
     | '/_authenticated/team'
+    | '/api/mcp'
     | '/auth_/change-password'
     | '/auth_/setup-profile'
     | '/_authenticated/events_/$eventId'
@@ -243,6 +255,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiMcpRoute: typeof ApiMcpRoute
   AuthChangePasswordRoute: typeof AuthChangePasswordRoute
   AuthSetupProfileRoute: typeof AuthSetupProfileRoute
 }
@@ -282,6 +295,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/change-password'
       fullPath: '/auth/change-password'
       preLoaderRoute: typeof AuthChangePasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/team': {
@@ -417,6 +437,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiMcpRoute: ApiMcpRoute,
   AuthChangePasswordRoute: AuthChangePasswordRoute,
   AuthSetupProfileRoute: AuthSetupProfileRoute,
 }
