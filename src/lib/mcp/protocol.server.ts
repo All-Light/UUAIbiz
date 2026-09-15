@@ -15,6 +15,10 @@ const SERVER_INFO = { name: "uuais-business-hub", version: "0.1.0" };
 // what the spec asks for, and otherwise negotiate down to our newest.
 const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
+/** A batch is dispatched in parallel, each message hitting Supabase; keep it
+ *  small so one request cannot fan out into hundreds of queries. */
+const MAX_BATCH = 20;
+
 type JsonRpcId = string | number | null;
 
 type JsonRpcRequest = {
@@ -134,6 +138,12 @@ async function dispatch(req: JsonRpcRequest): Promise<unknown | null> {
  *  was a notification, in which case the caller must reply 202 with no body. */
 export async function handleRpc(payload: unknown): Promise<unknown | null> {
   if (Array.isArray(payload)) {
+    if (payload.length === 0) {
+      return failure(null, RpcCode.InvalidRequest, "Empty batch");
+    }
+    if (payload.length > MAX_BATCH) {
+      return failure(null, RpcCode.InvalidRequest, `Batch too large (max ${MAX_BATCH})`);
+    }
     const replies = (await Promise.all(payload.map((m) => dispatch(m as JsonRpcRequest)))).filter(
       (r): r is object => r !== null,
     );

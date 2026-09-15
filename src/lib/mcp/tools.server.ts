@@ -42,10 +42,20 @@ export const COMPANY_STATUSES = [
   "Contacted",
   "Negotiating",
   "Booked",
-  "Completed",
+  "Discussing",
   "Declined",
   "On hold",
 ] as const;
+export const COMPANY_INDUSTRIES = [
+  "VC",
+  "Finance",
+  "Quant finance",
+  "Consulting",
+  "Tech",
+  "Legal",
+  "Other",
+] as const;
+export const IDEA_CATEGORIES = ["General", "Company idea", "Event idea"] as const;
 
 // ---------------------------------------------------------------- helpers
 
@@ -98,6 +108,12 @@ function daysFromToday(days: number): string {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/** Quote a value for use inside a PostgREST `.or()` filter string, where
+ *  commas, dots and parentheses would otherwise be read as syntax. */
+function likeArg(v: string): string {
+  return `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
 type Profile = { id: string; name: string; email: string };
@@ -319,6 +335,7 @@ const listCompanies: ToolDef = {
     type: "object",
     properties: {
       status: { type: "string", enum: [...COMPANY_STATUSES] },
+      industry: { type: "string", enum: [...COMPANY_INDUSTRIES] },
       search: { type: "string", description: "Case-insensitive match on company name" },
       established_partner: { type: "boolean" },
       limit: { type: "integer", default: 50, maximum: 200 },
@@ -333,6 +350,8 @@ const listCompanies: ToolDef = {
       );
     const status = oneOf(a.status, COMPANY_STATUSES, "status");
     if (status) q = q.eq("status", status as Enums["company_status"]);
+    const industry = oneOf(a.industry, COMPANY_INDUSTRIES, "industry");
+    if (industry) q = q.eq("industry", industry as Enums["company_industry"]);
     if (typeof a.established_partner === "boolean") {
       q = q.eq("established_partner", a.established_partner);
     }
@@ -370,6 +389,118 @@ const listContacts: ToolDef = {
     const { data, error } = await q.order("name").limit(limitOf(a.limit));
     if (error) throw new ToolError(error.message);
     return data ?? [];
+  },
+};
+
+const listInfo: ToolDef = {
+  name: "list_info",
+  description:
+    "The Business Hub's internal info pages: how the society works, routines, " +
+    "guidelines and reference material written by admins. Read this before " +
+    "answering questions about processes or policy.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      search: { type: "string", description: "Case-insensitive match on title or body" },
+    },
+    additionalProperties: false,
+  },
+  handler: async (a) => {
+    let q = supabaseAdmin.from("info_sections").select("id, title, body, updated_at");
+    const search = optStr(a.search);
+    if (search) {
+      const needle = `%${search}%`;
+      q = q.or(`title.ilike.${likeArg(needle)},body.ilike.${likeArg(needle)}`);
+    }
+    const { data, error } = await q
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (error) throw new ToolError(error.message);
+    return data ?? [];
+  },
+};
+
+const listIdeas: ToolDef = {
+  name: "list_ideas",
+  description:
+    "Posts on the ideas board (general, company ideas, event ideas) with author, " +
+    "like count and comments, newest first.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      category: { type: "string", enum: [...IDEA_CATEGORIES] },
+      search: { type: "string", description: "Case-insensitive match on post content" },
+      limit: { type: "integer", default: 20, maximum: 200 },
+    },
+    additionalProperties: false,
+  },
+  handler: async (a) => {
+    let q = supabaseAdmin
+      .from("board_posts")
+      .select(
+        "id, category, content, author_id, created_at, updated_at, likes:idea_likes(user_id), comments:idea_comments(content, author_id, created_at)",
+      );
+    const category = oneOf(a.category, IDEA_CATEGORIES, "category");
+    if (category) q = q.eq("category", category);
+    const search = optStr(a.search);
+    if (search) q = q.ilike("content", `%${search}%`);
+
+    const { data, error } = await q
+      .order("created_at", { ascending: false })
+      .order("created_at", { referencedTable: "idea_comments", ascending: true })
+      .limit(limitOf(a.limit, 20));
+    if (error) throw new ToolError(error.message);
+
+    const byId = new Map((await profiles()).map((p) => [p.id, p.name]));
+    const nameOf = (id: string | null) => (id ? (byId.get(id) ?? "Unknown") : "Unknown");
+    return (data ?? []).map(({ author_id, likes, comments, ...post }) => ({
+      ...post,
+      author: nameOf(author_id),
+      likes: likes?.length ?? 0,
+      comments: (comments ?? []).map(({ author_id: cid, ...c }) => ({
+        ...c,
+        author: nameOf(cid),
+      })),
+    }));
+  },
+};
+
+const listContracts: ToolDef = {
+  name: "list_contracts",
+  description:
+    "Partnership contracts that have been generated, newest first: company, event " +
+    "type, price, language and who generated it. The full contract text is not " +
+    "included.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      company: { type: "string", description: "Case-insensitive match on company name" },
+      event_type: { type: "string", enum: [...EVENT_TYPES] },
+      limit: { type: "integer", default: 50, maximum: 200 },
+    },
+    additionalProperties: false,
+  },
+  handler: async (a) => {
+    let q = supabaseAdmin
+      .from("contracts")
+      .select(
+        "id, company_name, event_type, price, language, custom_terms, date_generated, generated_by",
+      );
+    const company = optStr(a.company);
+    if (company) q = q.ilike("company_name", `%${company}%`);
+    const type = oneOf(a.event_type, EVENT_TYPES, "event_type");
+    if (type) q = q.eq("event_type", type as Enums["event_type"]);
+
+    const { data, error } = await q
+      .order("date_generated", { ascending: false })
+      .limit(limitOf(a.limit));
+    if (error) throw new ToolError(error.message);
+
+    const byId = new Map((await profiles()).map((p) => [p.id, p.name]));
+    return (data ?? []).map(({ generated_by, ...c }) => ({
+      ...c,
+      generated_by: generated_by ? (byId.get(generated_by) ?? null) : null,
+    }));
   },
 };
 
@@ -441,8 +572,8 @@ const upcoming: ToolDef = {
 const search: ToolDef = {
   name: "search",
   description:
-    "Free-text search across companies, contacts, events and tasks at once. Use " +
-    "when you do not know which module holds the answer.",
+    "Free-text search across companies, contacts, events, tasks, info pages and " +
+    "ideas at once. Use when you do not know which module holds the answer.",
   inputSchema: {
     type: "object",
     properties: {
@@ -455,7 +586,7 @@ const search: ToolDef = {
   handler: async (a) => {
     const needle = `%${str(a.q, "q")}%`;
     const n = limitOf(a.limit, 10);
-    const [companies, contacts, events, tasks] = await Promise.all([
+    const [companies, contacts, events, tasks, info, ideas] = await Promise.all([
       supabaseAdmin
         .from("companies")
         .select("id, name, status, industry")
@@ -477,12 +608,24 @@ const search: ToolDef = {
         .eq("personal", false)
         .ilike("title", needle)
         .limit(n),
+      supabaseAdmin
+        .from("info_sections")
+        .select("id, title")
+        .or(`title.ilike.${likeArg(needle)},body.ilike.${likeArg(needle)}`)
+        .limit(n),
+      supabaseAdmin
+        .from("board_posts")
+        .select("id, category, content, created_at")
+        .ilike("content", needle)
+        .limit(n),
     ]);
     return {
       companies: companies.data ?? [],
       contacts: contacts.data ?? [],
       events: events.data ?? [],
       tasks: tasks.data ?? [],
+      info_pages: info.data ?? [],
+      ideas: ideas.data ?? [],
     };
   },
 };
@@ -681,6 +824,9 @@ export const ALL_TOOLS: ToolDef[] = [
   listMeetings,
   listCompanies,
   listContacts,
+  listInfo,
+  listIdeas,
+  listContracts,
   upcoming,
   search,
   createTask,

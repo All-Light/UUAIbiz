@@ -44,8 +44,11 @@ run through the service-role client.
 - **Personal tasks stay out.** `list_tasks` excludes `personal = true`
   unconditionally — there is no flag to opt in — and `update_task` refuses to
   touch them at all.
-- **Body cap** of 256 KB, and unexpected errors are logged server-side rather
-  than returned to the caller.
+- **Not exposed at all:** notifications, chat messages, access requests and
+  visit counts. They are per-user or admin-only in the app and have no reason
+  to reach the agent.
+- **Body cap** of 256 KB, JSON-RPC batches capped at 20 messages, and
+  unexpected errors are logged server-side rather than returned to the caller.
 
 ## Tools
 
@@ -57,10 +60,13 @@ Read-only (always available):
 | `list_tasks`     | Shared tasks, filterable by status, priority, assignee, due date      |
 | `list_events`    | Events with date, status, venue, partner                              |
 | `list_meetings`  | Internal and external meetings                                        |
-| `list_companies` | Outreach pipeline                                                     |
+| `list_companies` | Outreach pipeline, filterable by status and industry                  |
 | `list_contacts`  | People at partner companies                                           |
+| `list_info`      | Internal info pages: routines, guidelines, reference material         |
+| `list_ideas`     | Ideas board posts with author, likes and comments                     |
+| `list_contracts` | Generated contracts: company, event type, price (no contract text)    |
 | `upcoming`       | One digest of events, meetings, tasks due and overdue tasks           |
-| `search`         | Free-text across companies, contacts, events and tasks                |
+| `search`         | Free-text across companies, contacts, events, tasks, info and ideas   |
 
 Write (only when `MCP_ALLOW_WRITES=true`):
 
@@ -81,7 +87,7 @@ curl -s -X POST https://uuaibiz.vercel.app/api/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | jq '.result.tools[].name'
 ```
 
-Eight names read-only, twelve with writes enabled. Without the header you
+Eleven names read-only, fifteen with writes enabled. Without the header you
 should get `401`, and a plain `GET` returns `405` by design — the server has
 nothing to stream, so it declines the SSE channel and clients fall back to
 plain request/response.
