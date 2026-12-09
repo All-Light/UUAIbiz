@@ -114,16 +114,19 @@ erDiagram
     }
     user_roles {
         uuid user_id FK
-        enum role "viewer | editor"
+        enum role "admin | board | member | other | viewer"
     }
 ```
 
-**Roles**
+### Roles
 
-| Role     | Read | Write | Notes                               |
-| -------- | :--: | :---: | ----------------------------------- |
-| `viewer` |  ✅  |  ❌   | Default for newly approved accounts |
-| `editor` |  ✅  |  ✅   | Granted explicitly via `user_roles` |
+| Role     | Permissions                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `admin`  | Can edit shared CRM records and manage team accounts, roles, and access requests.                                 |
+| `board`  | Same permissions as `admin`.                                                                                      |
+| `member` | Can edit shared CRM records such as companies, events, tasks, and contracts.                                      |
+| `other`  | Same permissions as `member`.                                                                                     |
+| `viewer` | Can read shared CRM records and participate in chat and ideas. Shared CRM edits require a role with write access. |
 
 New sign-ups land in `access_requests` and stay inert until approved.
 
@@ -136,29 +139,39 @@ New sign-ups land in `access_requests` and stay inert until approved.
 ```bash
 npm install
 cp .env.example .env        # fill in the values below
-npm run dev                 # → http://localhost:5173
+npm run dev                 # → http://localhost:8080 by default
 ```
+
+Open the URL Vite prints.
 
 ### Environment
 
 `VITE_`-prefixed variables are **inlined into the client bundle** at build time.
-Everything else is server-only.
+The other variables in the table are read by server code.
 
-| Variable                        |   Scope   | Purpose                                                  |
-| ------------------------------- | :-------: | -------------------------------------------------------- |
-| `VITE_SUPABASE_URL`             | 🌐 client | Supabase project URL                                     |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | 🌐 client | Anon key — public by design, safe only because RLS is on |
-| `SUPABASE_SERVICE_ROLE_KEY`     | 🔒 server | **Bypasses RLS entirely.** Never expose, never commit    |
-| `RESEND_API_KEY`                | 🔒 server | Transactional email                                      |
-| `APP_URL`                       | 🔒 server | Base URL for links inside emails                         |
+| Variable                        | Scope     | Purpose                                                                                                                               |
+| ------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | 🌐 client | Supabase API URL for the browser client                                                                                               |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | 🌐 client | Publishable key or legacy `anon` key for the browser client                                                                           |
+| `SUPABASE_URL`                  | 🔒 server | Supabase API URL for authenticated and privileged server operations                                                                   |
+| `SUPABASE_PUBLISHABLE_KEY`      | 🔒 server | Publishable key or legacy `anon` key for authenticated server functions                                                               |
+| `SUPABASE_SERVICE_ROLE_KEY`     | 🔒 server | Secret key or legacy `service_role` key for privileged operations such as first-admin setup and account management. **Bypasses RLS.** |
+| `RESEND_API_KEY`                | 🔒 server | Optional. Enables transactional email for invites and password resets                                                                 |
+| `RESEND_FROM_EMAIL`             | 🔒 server | Sender address for transactional email, on a domain verified in Resend                                                                |
+| `APP_URL`                       | 🔒 server | Base URL for invite and password reset links. For local dev, use the URL Vite prints                                                  |
+
+For local development, use a local Supabase stack or a dedicated dev project. Set both
+Supabase URL variables to the same API URL and both publishable key variables to the same
+publishable key. For a local stack, `supabase start` prints the connection values. See the
+[Cloudflare deploy guide](docs/DEPLOY.md) for production build variables and Worker secrets.
 
 > [!WARNING]
 > `SUPABASE_SERVICE_ROLE_KEY` is a master key — it ignores every RLS policy you have.
 > If it ever lands in a commit, rotate it in the Supabase dashboard. Deleting the file
 > is not enough; the key stays valid in every existing clone.
 
-The app throws on boot when the Supabase URL or publishable key is missing, so a blank
-`.env` fails loudly instead of silently rendering an empty shell.
+The browser client requires the `VITE_` pair. Authenticated server functions read the
+server-side URL and publishable key separately.
 
 ---
 

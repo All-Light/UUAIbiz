@@ -53,8 +53,9 @@ the PR template is for.
 Authorization is enforced by row-level security in Postgres, not by the UI. If you add a
 table or a new query path, add the policy alongside it.
 
-Test as **both** roles when touching anything permission-adjacent. A `viewer` who can't see
-a button but can still hit the endpoint is not restricted — the database has to refuse it.
+For permission changes, test each affected role listed in the [README](README.md#roles).
+Verify that Postgres allows the intended actions and rejects restricted actions, including
+requests made directly to the API.
 
 ## Generated files
 

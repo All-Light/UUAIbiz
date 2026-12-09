@@ -42,8 +42,9 @@ copy. Anyone who has ever cloned the repo still holds a valid key.
 
 1. **Rotate first.** Supabase dashboard → Settings → API → rotate. This is the step that
    actually revokes access; everything below is cleanup.
-2. Update the key wherever it's consumed — local `.env` files, Vercel environment variables,
-   any scripts that read it.
+2. Update the key in every environment that uses it, including the Cloudflare Worker's
+   runtime secrets, affected local `.env` files, and any scripts that read it.
+   See the [Cloudflare deploy guide](docs/DEPLOY.md#one-time-setup-dashboard).
 3. Remove it from the working tree and commit.
 4. Optionally scrub history with `git filter-repo`. Note this rewrites published history,
    which conflicts with the Lovable sync constraint in the README — weigh it against the
